@@ -1,0 +1,37 @@
+{
+  "name": "dsh-projects",
+  "version": "0.1.0",
+  "description": "Claude-style Projects for DeepSeek Harness: project instructions, knowledge files and threads on top of DSH workspaces",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "lib", "cordis.patch.yml", "README.md", "README.zh.md", "LICENSE"],
+  "keywords": ["dsh-plugin", "deepseek-harness", "dsh", "projects", "claude-projects"],
+  "repository": { "type": "git", "url": "git+https://github.com/ABK3528/dsh-projects.git" },
+  "homepage": "https://github.com/ABK3528/dsh-projects#readme",
+  "bugs": { "url": "https://github.com/ABK3528/dsh-projects/issues" },
+  "engines": { "node": ">=22.19", "dsh": ">=0.3.0-rc.1 <0.4.0-0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

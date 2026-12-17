@@ -1,0 +1,5 @@
+# One dual-face row: the Node half is the package's default export and the browser half is ./client (via dsh.client).
+# The row name must match the package name so the client module system can resolve it.
+- insert:
+    - id: dsh-projects
+      name: 'dsh-projects'

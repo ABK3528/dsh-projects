@@ -66,6 +66,13 @@ export function defaultParentDir() {
   return path.join(os.homedir(), 'Documents', 'DSH Projects')
 }
 
+/** Expand a leading `~` and make the path absolute. */
+export function expandHome(p) {
+  if (p === '~') return os.homedir()
+  if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2))
+  return path.resolve(p)
+}
+
 /** Rough token estimate: ASCII ~4 chars per token, everything else ~1.5. */
 export function estimateTokens(text) {
   let ascii = 0
@@ -146,6 +153,11 @@ export function countLines(text) {
 
 export function createStore(options = {}) {
   const home = options.home ?? dshHome()
+  // Where "new folder" projects go when the caller names no parent folder.
+  const parentDir = () => {
+    const value = typeof options.parentDir === 'function' ? options.parentDir() : options.parentDir
+    return typeof value === 'string' && value.trim() !== '' ? expandHome(value.trim()) : defaultParentDir()
+  }
   const indexFile = path.join(home, 'projects', 'index.json')
   let queue = Promise.resolve()
 
@@ -264,6 +276,9 @@ export function createStore(options = {}) {
 
   return {
     home,
+    get parentDir() {
+      return parentDir()
+    },
 
     async list() {
       const entries = await readIndex()
@@ -300,11 +315,11 @@ export function createStore(options = {}) {
 
         let dir
         if (typeof input.path === 'string' && input.path !== '') {
-          dir = path.resolve(input.path)
+          dir = expandHome(input.path)
           if (!(await isDirectory(dir))) throw new ProjectError('bad-request', `not a directory: ${dir}`)
           dir = canonicalPath(dir)
         } else {
-          const parent = path.resolve(typeof input.parentDir === 'string' && input.parentDir !== '' ? input.parentDir : defaultParentDir())
+          const parent = typeof input.parentDir === 'string' && input.parentDir.trim() !== '' ? expandHome(input.parentDir.trim()) : parentDir()
           const base = folderName(name)
           dir = path.join(parent, base)
           for (let n = 2; await exists(dir); n++) dir = path.join(parent, `${base} ${n}`)

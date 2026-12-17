@@ -156,3 +156,19 @@ test('project memory: stored in memory.md, edited by the UI or the agent, given 
   const off = createPromptSource({ home: store.home, memory: () => false })
   assert.doesNotMatch(off.forCwd(p.path), /Project memory/)
 })
+
+test('new projects go to the configured projects folder', async () => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-projects-dir-')))
+  let configured = path.join(root, 'code', 'dsh-workspaces')
+  const store = createStore({ home: path.join(root, 'home'), parentDir: () => configured })
+  assert.equal(store.parentDir, configured)
+  const a = await store.create({ name: 'Alpha' })
+  assert.equal(a.path, path.join(configured, 'Alpha'))
+  const ops = createOperations(store)
+  assert.equal((await ops.health({})).projectsDir, configured)
+  configured = ''
+  assert.equal(store.parentDir, path.join(os.homedir(), 'Documents', 'DSH Projects'))
+  const b = await store.create({ name: 'Beta', parentDir: path.join(root, 'other') })
+  assert.equal(b.path, path.join(root, 'other', 'Beta'))
+  await fs.rm(root, { recursive: true, force: true })
+})

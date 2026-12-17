@@ -69,7 +69,7 @@ a restart.
 ## Use
 
 1. **Projects → New project**. Give it a name and description, and either let it create a new
-   folder (default parent `~/Documents/DSH Projects`) or pick an existing folder, such as a code
+   folder (default parent `~/Documents/DSH Projects`, set with `projectsDir`) or pick an existing folder, such as a code
    repository.
 2. **Instructions → Set project instructions** to tell the agent how to work in this project.
 3. **Files → Add files** (or drag and drop) or **Add text content**. Each file can be up to 10 MB.
@@ -87,6 +87,7 @@ In your profile's `cordis.patch.yml`:
 ```yaml
 - id: dsh-projects
   config:
+    projectsDir: ~/code/dsh-workspaces   # where "new folder" projects go (default: ~/Documents/DSH Projects)
     inlineTokens: 32000   # inline files up to this many estimated tokens
     memory: true          # project memory; false removes it from prompts and the UI
 ```

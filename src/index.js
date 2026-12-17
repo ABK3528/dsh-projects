@@ -34,7 +34,7 @@ export function createOperations(store, getInlineTokens = () => DEFAULT_INLINE_T
     return body[key]
   }
   return {
-    health: async () => ({ version: 1, home: store.home, inlineTokens: getInlineTokens(), memory: getMemory() }),
+    health: async () => ({ version: 1, home: store.home, projectsDir: store.parentDir, inlineTokens: getInlineTokens(), memory: getMemory() }),
     list: async () => ({ projects: await store.list() }),
     get: async body => ({ project: await store.get(need(body, 'id')) }),
     create: async body => ({ project: await store.create(body) }),
@@ -63,7 +63,12 @@ export function createOperations(store, getInlineTokens = () => DEFAULT_INLINE_T
 }
 
 export function apply(ctx, config) {
-  const store = createStore()
+  const projectsDir = () => {
+    const raw = config?.projectsDir
+    const value = typeof raw?.get === 'function' ? raw.get() : raw
+    return typeof value === 'string' ? value : ''
+  }
+  const store = createStore({ parentDir: projectsDir })
   const inlineTokens = () => {
     const raw = config?.inlineTokens
     const value = typeof raw?.get === 'function' ? raw.get() : raw

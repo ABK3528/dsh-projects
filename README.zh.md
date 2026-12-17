@@ -47,7 +47,7 @@ dsh plugin --profile desktop add ./dsh-projects
 
 ## 使用
 
-1. **项目 → 新建项目**：填写名称和描述，选择新建文件夹（默认放在 `~/Documents/DSH Projects` 下）或使用已有文件夹（比如一个代码仓库）。
+1. **项目 → 新建项目**：填写名称和描述，选择新建文件夹（默认放在 `~/Documents/DSH Projects` 下，可用 `projectsDir` 修改）或使用已有文件夹（比如一个代码仓库）。
 2. **指令 → 设置项目指令**：告诉 agent 在这个项目里应该怎么工作。
 3. **文件 → 添加文件**（也可以拖放）或 **添加文本内容**。单个文件上限 10 MB。
 4. 在项目页顶部的输入框里写下内容并回车：会在项目工作区里打开新讨论串，并用会话的默认模型发送。如果发送失败（比如还没配置模型），内容会留在新讨论串的输入框里。
@@ -61,6 +61,7 @@ dsh plugin --profile desktop add ./dsh-projects
 ```yaml
 - id: dsh-projects
   config:
+    projectsDir: ~/code/dsh-workspaces   # 「新建文件夹」类项目的上级目录（默认 ~/Documents/DSH Projects）
     inlineTokens: 32000   # 估算 token 数不超过该值时内联文件
     memory: true          # 项目记忆；设为 false 时提示词和界面都不再包含记忆
 ```

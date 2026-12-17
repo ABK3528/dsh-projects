@@ -182,6 +182,12 @@ function createPage(ctx, t) {
     const [description, setDescription] = useState('')
     const [mode, setMode] = useState('new')
     const [parentDir, setParentDir] = useState('')
+    const [defaultDir, setDefaultDir] = useState('')
+    useEffect(() => {
+      let live = true
+      call('health').then(h => { if (live && typeof h?.projectsDir === 'string') setDefaultDir(h.projectsDir) }, () => {})
+      return () => { live = false }
+    }, [])
     const [folder, setFolder] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState(null)
@@ -225,7 +231,7 @@ function createPage(ctx, t) {
         <textarea id="dp-desc" className="dp-textarea" value={description} placeholder={t('create.descriptionPlaceholder')} onChange={e => setDescription(e.target.value)} />
         <span className="dp-label">{t('create.location')}</span>
         <label className="dp-radio"><input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} />{t('create.newFolder')}</label>
-        {mode === 'new' ? <input className="dp-input" value={parentDir} placeholder={t('create.parentPlaceholder')} onChange={e => setParentDir(e.target.value)} /> : null}
+        {mode === 'new' ? <input className="dp-input" value={parentDir} placeholder={defaultDir ? t('create.parentPlaceholderDir', { dir: defaultDir }) : t('create.parentPlaceholder')} onChange={e => setParentDir(e.target.value)} /> : null}
         <label className="dp-radio"><input type="radio" checked={mode === 'existing'} onChange={() => setMode('existing')} />{t('create.existingFolder')}</label>
         {mode === 'existing' ? (
           <div className="dp-row">

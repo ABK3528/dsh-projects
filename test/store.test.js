@@ -185,3 +185,15 @@ test('prompt source sees knowledge files edited in place', async () => {
   await fs.writeFile(file, 'second version, longer')
   assert.match(source.forCwd(p.path), /second version, longer/)
 })
+
+test('knowledge listing reflects files edited in place', async () => {
+  const { root, store } = await setup()
+  const p = await store.create({ name: 'L', parentDir: root })
+  await store.addKnowledge(p.id, 'a.txt', Buffer.from('one two'))
+  const first = (await store.get(p.id)).knowledge[0]
+  await new Promise(r => setTimeout(r, 15))
+  await fs.writeFile(path.join(store.knowledgeDir(p.path), 'a.txt'), 'one two three four five six seven eight')
+  const second = (await store.get(p.id)).knowledge[0]
+  assert.ok(second.size > first.size)
+  assert.ok(second.tokens > first.tokens)
+})

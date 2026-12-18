@@ -207,6 +207,28 @@ export function createStore(options = {}) {
     }
   }
 
+  // Per-file stats keyed by path, reused while size and mtime are unchanged, so
+  // listing projects does not re-read and re-decode every knowledge file.
+  const knowledgeCache = new Map()
+
+  async function describeKnowledge(full, name) {
+    const stat = await fs.stat(full)
+    const hit = knowledgeCache.get(full)
+    if (hit !== undefined && hit.size === stat.size && hit.updatedAt === stat.mtimeMs) return hit
+    let text
+    if (stat.size <= MAX_FILE_BYTES) text = decodeText(await fs.readFile(full))
+    const info = {
+      name,
+      size: stat.size,
+      text: text !== undefined,
+      tokens: text === undefined ? 0 : estimateTokens(text),
+      lines: text === undefined ? 0 : countLines(text),
+      updatedAt: stat.mtimeMs,
+    }
+    knowledgeCache.set(full, info)
+    return info
+  }
+
   async function listKnowledge(dir) {
     let entries
     try {
@@ -214,23 +236,9 @@ export function createStore(options = {}) {
     } catch {
       return []
     }
-    const files = []
-    for (const entry of entries) {
-      if (!entry.isFile() || entry.name.startsWith('.')) continue
-      const full = path.join(knowledgePath(dir), entry.name)
-      const stat = await fs.stat(full)
-      let text
-      if (stat.size <= MAX_FILE_BYTES) text = decodeText(await fs.readFile(full))
-      files.push({
-        name: entry.name,
-        size: stat.size,
-        text: text !== undefined,
-        tokens: text === undefined ? 0 : estimateTokens(text),
-        lines: text === undefined ? 0 : countLines(text),
-        updatedAt: stat.mtimeMs,
-      })
-    }
-    return files.sort((a, b) => a.name.localeCompare(b.name))
+    const names = entries.filter(e => e.isFile() && !e.name.startsWith('.')).map(e => e.name)
+    const files = await Promise.all(names.map(name => describeKnowledge(path.join(knowledgePath(dir), name), name).catch(() => undefined)))
+    return files.filter(f => f !== undefined).map(f => ({ ...f })).sort((a, b) => a.name.localeCompare(b.name))
   }
 
   function summarize(entry, meta, files, memory) {

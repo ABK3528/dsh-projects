@@ -133,10 +133,24 @@ async function isDirectory(p) {
   }
 }
 
-async function writeText(file, text) {
-  const tmp = `${file}.${process.pid}.tmp`
-  await fs.writeFile(tmp, text, 'utf8')
-  await fs.rename(tmp, file)
+/**
+ * Write via a uniquely named temp file and rename, so readers never see a
+ * half-written file, concurrent writers never share a temp file, and an
+ * existing symlink at `file` is replaced rather than written through.
+ */
+async function writeAtomic(file, data) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`)
+  try {
+    await fs.writeFile(tmp, data)
+    await fs.rename(tmp, file)
+  } catch (error) {
+    await fs.rm(tmp, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
+function writeText(file, text) {
+  return writeAtomic(file, Buffer.from(text, 'utf8'))
 }
 
 function writeJson(file, value) {
@@ -393,7 +407,7 @@ export function createStore(options = {}) {
         if (data.length > MAX_FILE_BYTES) throw new ProjectError('too-large', `file is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB`)
         if (await readMeta(entry.path) === undefined) throw new ProjectError('missing', `project folder is missing or unreadable: ${entry.path}`)
         await fs.mkdir(knowledgePath(entry.path), { recursive: true })
-        await fs.writeFile(path.join(knowledgePath(entry.path), file), data)
+        await writeAtomic(path.join(knowledgePath(entry.path), file), data)
         await saveMeta(entry, {})
         return load(entry)
       })

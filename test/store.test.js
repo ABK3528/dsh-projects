@@ -197,3 +197,16 @@ test('knowledge listing reflects files edited in place', async () => {
   assert.ok(second.size > first.size)
   assert.ok(second.tokens > first.tokens)
 })
+
+test('adding knowledge replaces a symlink instead of writing through it', async () => {
+  const { root, store } = await setup()
+  const p = await store.create({ name: 'Sym', parentDir: root })
+  const outside = path.join(root, 'outside.txt')
+  await fs.writeFile(outside, 'keep me')
+  await fs.symlink(outside, path.join(store.knowledgeDir(p.path), 'link.txt'))
+  await store.addKnowledge(p.id, 'link.txt', Buffer.from('new content'))
+  assert.equal(await fs.readFile(outside, 'utf8'), 'keep me')
+  assert.equal(await fs.readFile(path.join(store.knowledgeDir(p.path), 'link.txt'), 'utf8'), 'new content')
+  const leftovers = (await fs.readdir(store.knowledgeDir(p.path))).filter(n => n.endsWith('.tmp'))
+  assert.deepEqual(leftovers, [])
+})

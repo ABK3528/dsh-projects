@@ -424,8 +424,21 @@ export function createStore(options = {}) {
 
     async readKnowledge(id, name) {
       const entry = await entryOf(id)
-      const buffer = await fs.readFile(path.join(knowledgePath(entry.path), safeFileName(name)))
-      return { name, size: buffer.length, text: decodeText(buffer) }
+      const file = safeFileName(name)
+      const full = path.join(knowledgePath(entry.path), file)
+      let stat
+      try {
+        stat = await fs.lstat(full)
+      } catch (error) {
+        if (error?.code === 'ENOENT') throw new ProjectError('not-found', `knowledge file not found: ${file}`)
+        throw error
+      }
+      // Only regular files: the listing hides symlinks, so reading must not follow them out of the project.
+      if (!stat.isFile()) throw new ProjectError('not-found', `knowledge file not found: ${file}`)
+      // Over the size limit there is no preview, so do not pull the file into memory.
+      if (stat.size > MAX_FILE_BYTES) return { name: file, size: stat.size, text: undefined }
+      const buffer = await fs.readFile(full)
+      return { name: file, size: buffer.length, text: decodeText(buffer) }
     },
 
     knowledgeDir: knowledgePath,

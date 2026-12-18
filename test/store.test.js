@@ -210,3 +210,17 @@ test('adding knowledge replaces a symlink instead of writing through it', async 
   const leftovers = (await fs.readdir(store.knowledgeDir(p.path))).filter(n => n.endsWith('.tmp'))
   assert.deepEqual(leftovers, [])
 })
+
+test('reading knowledge: missing files, symlinks and sanitized names', async () => {
+  const { root, store } = await setup()
+  const p = await store.create({ name: 'R', parentDir: root })
+  await store.addKnowledge(p.id, 'a.txt', Buffer.from('hello'))
+  const file = await store.readKnowledge(p.id, 'sub/../a.txt')
+  assert.equal(file.name, 'a.txt')
+  assert.equal(file.text, 'hello')
+  await assert.rejects(store.readKnowledge(p.id, 'nope.txt'), e => e instanceof ProjectError && e.code === 'not-found')
+  const outside = path.join(root, 'secret.txt')
+  await fs.writeFile(outside, 'secret')
+  await fs.symlink(outside, path.join(store.knowledgeDir(p.path), 'peek.txt'))
+  await assert.rejects(store.readKnowledge(p.id, 'peek.txt'), e => e instanceof ProjectError && e.code === 'not-found')
+})

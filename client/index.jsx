@@ -155,12 +155,16 @@ function createPage(ctx, t) {
 
   function useProjects() {
     const [state, setState] = useState({ loading: true, projects: [], error: null })
+    // Reloads overlap (mount, window focus, after edits); only the newest may land,
+    // or a slow older response would overwrite fresher data.
+    const latest = useRef(0)
     const reload = useCallback(async () => {
+      const seq = ++latest.current
       try {
         const { projects } = await call('list')
-        setState({ loading: false, projects, error: null })
+        if (seq === latest.current) setState({ loading: false, projects, error: null })
       } catch (error) {
-        setState(s => ({ ...s, loading: false, error }))
+        if (seq === latest.current) setState(s => ({ ...s, loading: false, error }))
       }
     }, [])
     useEffect(() => {
@@ -421,9 +425,13 @@ function createPage(ctx, t) {
   function PreviewDialog({ project, file, onClose }) {
     const [state, setState] = useState({ loading: true })
     useEffect(() => {
+      // Ignore the answer once the dialog closed or switched to another file.
+      let live = true
+      setState({ loading: true })
       call('knowledge/read', { id: project.id, name: file.name })
-        .then(value => setState({ loading: false, text: value.text }))
-        .catch(error => setState({ loading: false, error: message(error) }))
+        .then(value => { if (live) setState({ loading: false, text: value.text }) })
+        .catch(error => { if (live) setState({ loading: false, error: message(error) }) })
+      return () => { live = false }
     }, [project.id, file.name])
     return (
       <Dialog wide title={file.name} onClose={onClose} footer={<button type="button" className="dp-btn" onClick={onClose}>{t('common.close')}</button>}>

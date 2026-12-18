@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { KNOWLEDGE_DIR, MEMORY_FILE, META_DIR, META_FILE, canonicalPath, decodeText, estimateTokens, isInside } from './store.js'
+import { KNOWLEDGE_DIR, MAX_FILE_BYTES, MEMORY_FILE, META_DIR, META_FILE, canonicalPath, decodeText, estimateTokens, isInside } from './store.js'
 
 // Like Claude Projects, knowledge stays in context until it gets large; past
 // this budget the agent gets the file list and reads files on demand.
@@ -93,6 +93,22 @@ export function createPromptSource({ home, inlineTokens = () => DEFAULT_INLINE_T
     }
   }
 
+  /** Knowledge files with their stats, without reading their content. */
+  function statKnowledge(dir) {
+    let names = []
+    try {
+      names = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !e.name.startsWith('.')).map(e => e.name).sort()
+    } catch {}
+    const files = []
+    for (const name of names) {
+      try {
+        const stat = fs.statSync(path.join(dir, name))
+        files.push({ name, size: stat.size, mtime: stat.mtimeMs })
+      } catch {}
+    }
+    return files
+  }
+
   function textFor(entry, root) {
     const metaFile = path.join(root, META_DIR, META_FILE)
     const dir = path.join(root, META_DIR, KNOWLEDGE_DIR)
@@ -101,35 +117,37 @@ export function createPromptSource({ home, inlineTokens = () => DEFAULT_INLINE_T
     if (metaTime < 0) return undefined
     const budget = inlineTokens()
     const withMemory = memory() !== false
-    // project.json is rewritten on every knowledge change; agents edit memory.md directly.
-    const key = `${metaTime}:${statMtime(dir)}:${withMemory ? statMtime(memoryFile) : 'off'}:${budget}`
+    // Key on every knowledge file's size and mtime, so a file edited in place
+    // (which leaves the directory mtime alone) still refreshes the prompt.
+    const stats = statKnowledge(dir)
+    const key = [metaTime, withMemory ? statMtime(memoryFile) : 'off', budget, ...stats.map(f => `${f.name}\0${f.size}\0${f.mtime}`)].join('\n')
     const hit = cache.get(root)
     if (hit !== undefined && hit.key === key) return hit.text
     let text
     try {
       const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
-      {
-        const files = []
-        let names = []
-        try {
-          names = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !e.name.startsWith('.')).map(e => e.name).sort()
-        } catch {}
-        for (const name of names) {
-          const buffer = fs.readFileSync(path.join(dir, name))
-          files.push({ name, size: buffer.length, text: buffer.length > 10 * 1024 * 1024 ? undefined : decodeText(buffer) })
-        }
-        let memoryText = ''
-        if (withMemory) {
+      const files = []
+      for (const f of stats) {
+        // Check the size before reading: a huge file must not be pulled into memory.
+        let content
+        if (f.size <= MAX_FILE_BYTES) {
           try {
-            memoryText = fs.readFileSync(memoryFile, 'utf8')
+            content = decodeText(fs.readFileSync(path.join(dir, f.name)))
           } catch {}
         }
-        text = renderProjectPrompt(
-          { name: meta.name ?? path.basename(root), description: meta.description ?? '', instructions: meta.instructions ?? '', memory: memoryText },
-          files,
-          { inlineTokens: budget, knowledgeDir: dir, memoryFile: withMemory ? memoryFile : undefined },
-        )
+        files.push({ name: f.name, size: f.size, text: content })
       }
+      let memoryText = ''
+      if (withMemory) {
+        try {
+          memoryText = fs.readFileSync(memoryFile, 'utf8')
+        } catch {}
+      }
+      text = renderProjectPrompt(
+        { name: meta.name ?? path.basename(root), description: meta.description ?? '', instructions: meta.instructions ?? '', memory: memoryText },
+        files,
+        { inlineTokens: budget, knowledgeDir: dir, memoryFile: withMemory ? memoryFile : undefined },
+      )
     } catch {
       text = ''
     }

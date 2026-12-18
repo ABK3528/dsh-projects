@@ -172,3 +172,16 @@ test('new projects go to the configured projects folder', async () => {
   assert.equal(b.path, path.join(root, 'other', 'Beta'))
   await fs.rm(root, { recursive: true, force: true })
 })
+
+test('prompt source sees knowledge files edited in place', async () => {
+  const { root, store } = await setup()
+  const p = await store.create({ name: 'E', parentDir: root })
+  await store.addKnowledge(p.id, 'notes.txt', Buffer.from('first version'))
+  const source = createPromptSource({ home: store.home })
+  assert.match(source.forCwd(p.path), /first version/)
+  // Edit the file directly (as an agent or editor would): project.json and the directory mtime stay the same.
+  const file = path.join(store.knowledgeDir(p.path), 'notes.txt')
+  await new Promise(r => setTimeout(r, 15))
+  await fs.writeFile(file, 'second version, longer')
+  assert.match(source.forCwd(p.path), /second version, longer/)
+})
